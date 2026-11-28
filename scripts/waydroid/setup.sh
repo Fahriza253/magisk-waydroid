@@ -5,17 +5,33 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
-# `sudo install` is required; Live setup only needs adb. Sudo drops the caller's PATH/SDK.
+# `sudo ./scripts/waydroid/setup.sh` is required for lxc-attach. Sudo resets HOME/PATH, so adb
+# would use root's keyring and show "device unauthorized" unless we restore the caller's env.
 if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
   _home="$(getent passwd "$SUDO_USER" | cut -d: -f6 || true)"
-  if [ -n "$_home" ] && [ -z "${ANDROID_HOME:-}" ] && [ -z "${ANDROID_SDK_ROOT:-}" ]; then
-    for _sdk in "$_home/Android/Sdk" "$_home/Android/sdk"; do
-      if [ -x "$_sdk/platform-tools/adb" ]; then
-        export ANDROID_HOME="$_sdk"
-        export PATH="$_sdk/platform-tools:$PATH"
-        break
-      fi
-    done
+  if [ -n "$_home" ]; then
+    export HOME="$_home"
+    export USER="$SUDO_USER"
+    export LOGNAME="$SUDO_USER"
+    if [ -f "$_home/.android/adbkey" ]; then
+      export ADB_VENDOR_KEYS="${ADB_VENDOR_KEYS:-$_home/.android/adbkey}"
+    fi
+    if [ -z "${ANDROID_HOME:-}" ] && [ -z "${ANDROID_SDK_ROOT:-}" ]; then
+      for _sdk in "$_home/Android/Sdk" "$_home/Android/sdk"; do
+        if [ -x "$_sdk/platform-tools/adb" ]; then
+          export ANDROID_HOME="$_sdk"
+          export ANDROID_SDK_ROOT="$_sdk"
+          break
+        fi
+      done
+    fi
+    _sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+    if [ -n "$_sdk_root" ] && [ -x "$_sdk_root/platform-tools/adb" ]; then
+      case ":$PATH:" in
+        *":$_sdk_root/platform-tools:"*) ;;
+        *) export PATH="$_sdk_root/platform-tools:$PATH" ;;
+      esac
+    fi
   fi
 fi
 

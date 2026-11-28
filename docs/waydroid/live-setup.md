@@ -21,6 +21,35 @@ and the daemon run after Android init is already up (see **GLOSSARY**).
 
 3. Open the Magisk app in the container for modules and superuser settings.
 
+## Troubleshooting
+
+### `adb: device unauthorized` during `sudo ./scripts/waydroid/setup.sh`
+
+`sudo` runs adb as **root** with a different key than your normal user. The host
+installer script restores your `HOME`, SDK `PATH`, and `ADB_VENDOR_KEYS` when
+invoked via sudo. Before retrying:
+
+```bash
+waydroid session start
+waydroid adb connect
+adb devices          # must show the container as `device`, not `unauthorized`
+sudo ./scripts/waydroid/setup.sh
+```
+
+If you previously ran `sudo adb`, reset the server: `adb kill-server`, then
+`waydroid adb connect` as your user and run setup again.
+
+### `su` / `magisk` not found after setup
+
+Live setup did not finish (often the unauthorized adb case above). Until setup
+succeeds, `adb shell` is unprivileged and `/data/adb/magisk` is not usable.
+Re-run container install if binaries are missing, then live setup:
+
+```bash
+sudo ./scripts/waydroid/install install
+sudo ./scripts/waydroid/setup.sh
+```
+
 ## Stop and reinstall
 
 Live setup is reversible without flashing boot images:
