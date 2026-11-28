@@ -96,9 +96,19 @@ def ensure_toolchain():
 
     # Use sccache for both Rust and C/C++ by default
     if sccache := shutil.which("sccache"):
-        os.environ["RUSTC_WRAPPER"] = sccache
-        os.environ["NDK_CCACHE"] = sccache
-        os.environ["CARGO_INCREMENTAL"] = "0"
+        try:
+            subprocess.run(
+                [sccache, "--version"],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.CalledProcessError):
+            pass
+        else:
+            os.environ["RUSTC_WRAPPER"] = sccache
+            os.environ["NDK_CCACHE"] = sccache
+            os.environ["CARGO_INCREMENTAL"] = "0"
     # Prefer ccache over sccache for NDK builds when both are installed
     if ccache := shutil.which("ccache"):
         os.environ["NDK_CCACHE"] = ccache

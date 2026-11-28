@@ -44,12 +44,19 @@ runs:
     - name: Set up sccache
       shell: bash
       env:
+        GITHUB_TOKEN: ${{ github.token }}
         SCCACHE_DIRECT: false
         SCCACHE_DIR: ${{ github.workspace }}/.sccache
         SCCACHE_CACHE_SIZE: ${{ inputs.is-asset-build == 'true' && '2G' || '300M'  }}
         SCCACHE_IDLE_TIMEOUT: 0
       run: |
         bash $GITHUB_ACTION_PATH/sccache.sh
+        if ! sccache --version; then
+          echo "sccache is not usable; unsetting compiler cache wrappers"
+          echo "RUSTC_WRAPPER=" >> "$GITHUB_ENV"
+          echo "NDK_CCACHE=" >> "$GITHUB_ENV"
+          exit 0
+        fi
         sccache --start-server
         sccache -z
 
