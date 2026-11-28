@@ -19,6 +19,13 @@ if [ -x "$MAGISKBIN/magiskpolicy" ]; then
   fi
 fi
 
+CORE="$MAGISK_STAGING/live_setup_core.sh"
+if [ -f "$CORE" ]; then
+  # shellcheck disable=SC1090
+  . "$CORE"
+  waydroid_persistent_bootstrap || true
+fi
+
 if [ -x "$MAGISKBIN/magisk" ]; then
   "$MAGISKBIN/magisk" --post-fs-data
 fi

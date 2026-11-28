@@ -90,6 +90,43 @@ install_bins_from_magiskbin() {
   ln -sf $MAGISKTMP/magiskpolicy $MAGISKTMP/supolicy
 }
 
+# Idempotent MAGISKTMP bootstrap for Waydroid cold boot (init hooks).
+# Live setup uses run_magisk_live_setup; container reboot must recreate /sbin tmpfs
+# so magiskd can bind its socket (see get_magisk_tmp() in native).
+waydroid_magisktmp_ready() {
+  if [ -d /debug_ramdisk/.magisk ] && [ -x /debug_ramdisk/magisk ]; then
+    MAGISKTMP=/debug_ramdisk
+    export MAGISKTMP
+    return 0
+  fi
+  if [ -d /sbin/.magisk ] && [ -x /sbin/magisk ]; then
+    MAGISKTMP=/sbin
+    export MAGISKTMP
+    return 0
+  fi
+  return 1
+}
+
+waydroid_persistent_bootstrap() {
+  MAGISKBIN=/data/adb/magisk
+  [ -x "$MAGISKBIN/magisk" ] || return 1
+
+  if waydroid_magisktmp_ready; then
+    return 0
+  fi
+
+  resolve_magisktmp
+
+  mkdir -p "$MAGISKTMP/.magisk/device"
+  mkdir -p "$MAGISKTMP/.magisk/worker"
+  mount_tmpfs "$MAGISKTMP/.magisk/worker"
+  mount --make-private "$MAGISKTMP/.magisk/worker" 2>/dev/null || true
+  [ -f "$MAGISKTMP/.magisk/config" ] || touch "$MAGISKTMP/.magisk/config"
+
+  install_bins_from_magiskbin
+  return 0
+}
+
 write_waydroid_target_marker() {
   local marker="/data/adb/magisk/waydroid_target"
   mkdir -p /data/adb/magisk 2>/dev/null

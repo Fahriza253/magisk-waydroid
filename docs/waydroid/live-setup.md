@@ -64,6 +64,11 @@ again. Do not use **Boot-image install** inside the container.
 
 ## Preinit on containers
 
+After a Waydroid session or container reboot, `waydroid-post-fs-data.sh` recreates
+**MAGISKTMP** (`/sbin` or `/debug_ramdisk`) from `/data/adb/magisk` so `magiskd` and
+Bundled Zygisk survive without re-running **Live setup**. Re-run container install once
+if your overlay predates `live_setup_core.sh` on `/system/etc/init/magisk/`.
+
 Waydroid targets often have no block **preinit** device. `env_check` skips the
 preinit block requirement when the **Waydroid target marker** is present. The
 app treats env fix code `2` as a normal additional setup on Waydroid, not a full

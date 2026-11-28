@@ -15,6 +15,8 @@ from paths import WaydroidPaths, marker_contents
 from payload import default_apk, extract_apk_payload
 
 ASSETS = Path(__file__).resolve().parent / "assets"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+LIVE_SETUP_CORE = REPO_ROOT / "scripts" / "live_setup_core.sh"
 HOOK_SCRIPTS = (
     "waydroid-post-fs-data.sh",
     "waydroid-boot-complete.sh",
@@ -136,6 +138,11 @@ def cmd_install(args: argparse.Namespace) -> None:
         for hook in HOOK_SCRIPTS:
             shutil.copy2(ASSETS / hook, staging / hook)
         payload = extract_apk_payload(apk, staging)
+        if LIVE_SETUP_CORE.is_file():
+            dest_core = staging / "live_setup_core.sh"
+            shutil.copy2(LIVE_SETUP_CORE, dest_core)
+            dest_core.chmod(0o755)
+            payload["live_setup_core.sh"] = dest_core
 
         _header("Container install (idempotent: re-run overwrites the same paths)")
         deploy_payload(wp, payload, args.dry_run)

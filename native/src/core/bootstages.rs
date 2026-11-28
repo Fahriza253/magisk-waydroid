@@ -1,4 +1,5 @@
 use crate::bundled_zygisk::{bundled_zygisk_start, use_builtin_zygisk};
+use crate::waydroid::is_waydroid_target_mode;
 use crate::consts::{APP_DATA_DIR, APP_PACKAGE_NAME, BBPATH, DATABIN, MODULEROOT, SECURE_DIR};
 use crate::daemon::MagiskD;
 use crate::db::MultiuserMode;
@@ -140,7 +141,9 @@ impl MagiskD {
         self.set_db_setting(DbEntryKey::BootloopCount, boot_cnt + 1)
             .log()
             .ok();
-        let safe_mode = boot_cnt >= 2
+        // Waydroid session restarts may run post-fs-data more than once before boot-complete.
+        let bootloop_triggered = boot_cnt >= 2 && !is_waydroid_target_mode();
+        let safe_mode = bootloop_triggered
             || get_prop(cstr!("persist.sys.safemode")) == "1"
             || get_prop(cstr!("ro.sys.safemode")) == "1"
             || check_key_combo();
