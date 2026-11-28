@@ -5,6 +5,8 @@ import org.gradle.kotlin.dsl.provideDelegate
 import java.io.File
 import java.util.Properties
 val ABI_SUPPORT_LIST = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64", "riscv64")
+/** Matches build.py default_abis when flags.prop has no abiList (Waydroid fork). */
+val DEFAULT_ABI_LIST = listOf("x86", "x86_64")
 
 private val props = Properties()
 
@@ -18,7 +20,7 @@ object Config {
 
     // Properties from config.prop and flags.prop, may be null
     val version: String get() = get("version") ?: "null"
-    val abiList: List<String> get() = get("abiList")?.split(",") ?: ABI_SUPPORT_LIST
+    val abiList: List<String> get() = get("abiList")?.split(",") ?: DEFAULT_ABI_LIST
 
     // Properties from gradle.properties, should always exist
     val versionCode: Int get() = get("magisk.versionCode")!!.toInt()

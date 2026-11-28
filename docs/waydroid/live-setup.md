@@ -10,8 +10,10 @@ and the daemon run after Android init is already up (see **GLOSSARY**).
 2. **Live setup** (this document) runs once after install or container restart:
 
    ```bash
-   # On the Linux host (device visible to adb)
-   ./scripts/waydroid/setup.sh
+   # On the Linux host (Waydroid session running; adb connected)
+   waydroid adb connect
+   # Live setup needs root inside the container (lxc-attach). Use sudo on the host:
+   sudo ./scripts/waydroid/setup.sh
 
    # AVD surrogate with APK bundle (development / CI)
    ./build.py waydroid-live --from-cwd --write-marker path/to/magisk.apk

@@ -97,9 +97,17 @@ write_waydroid_target_marker() {
   chmod 600 "$marker" 2>/dev/null || true
 }
 
+WAYDROID_LIVE_LOG=/data/adb/magisk/waydroid-live-setup.log
+
+run_magisk_stage() {
+  "$@" >>"$WAYDROID_LIVE_LOG" 2>&1 || return 1
+}
+
 run_magisk_live_setup() {
   local mode="${1:-cwd}"
   local write_marker="${2:-0}"
+
+  : >"$WAYDROID_LIVE_LOG"
 
   magisk --stop 2>/dev/null
   stop
@@ -141,17 +149,17 @@ run_magisk_live_setup() {
 
   if [ -d /sys/fs/selinux ]; then
     if [ -f /vendor/etc/selinux/precompiled_sepolicy ]; then
-      $MAGISKTMP/magiskpolicy --load /vendor/etc/selinux/precompiled_sepolicy --live --magisk $RULESCMD 2>&1
+      run_magisk_stage $MAGISKTMP/magiskpolicy --load /vendor/etc/selinux/precompiled_sepolicy --live --magisk $RULESCMD || return 1
     elif [ -f /sepolicy ]; then
-      $MAGISKTMP/magiskpolicy --load /sepolicy --live --magisk $RULESCMD 2>&1
+      run_magisk_stage $MAGISKTMP/magiskpolicy --load /sepolicy --live --magisk $RULESCMD || return 1
     else
-      $MAGISKTMP/magiskpolicy --live --magisk $RULESCMD 2>&1
+      run_magisk_stage $MAGISKTMP/magiskpolicy --live --magisk $RULESCMD || return 1
     fi
   fi
 
-  $MAGISKTMP/magisk --post-fs-data
+  run_magisk_stage $MAGISKTMP/magisk --post-fs-data || return 1
   start
-  $MAGISKTMP/magisk --service
+  run_magisk_stage $MAGISKTMP/magisk --service || return 1
   sleep 2
-  $MAGISKTMP/magisk --boot-complete
+  run_magisk_stage $MAGISKTMP/magisk --boot-complete || return 1
 }

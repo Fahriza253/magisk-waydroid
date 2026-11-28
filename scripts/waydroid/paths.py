@@ -82,6 +82,18 @@ class WaydroidPaths:
         )
 
 
+def _invoking_user_home() -> Path:
+    sudo_user = os.environ.get("SUDO_USER")
+    if sudo_user:
+        try:
+            import pwd
+
+            return Path(pwd.getpwnam(sudo_user).pw_dir)
+        except KeyError:
+            pass
+    return Path.home()
+
+
 def _xdg_data_home(lib_root: Path) -> Path:
     session_cfg = lib_root / "session.cfg"
     if session_cfg.is_file():
@@ -89,7 +101,9 @@ def _xdg_data_home(lib_root: Path) -> Path:
         cfg.read(session_cfg)
         if cfg.has_section("session") and cfg.has_option("session", "xdg_data_home"):
             return Path(cfg.get("session", "xdg_data_home"))
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    if data_home := os.environ.get("XDG_DATA_HOME"):
+        return Path(data_home)
+    return _invoking_user_home() / ".local/share"
 
 
 def marker_contents(abi: str = "x86_64") -> str:

@@ -1,7 +1,6 @@
 [build]
-# Set arm64 as the default target
-# The actual compilation will have the target overriden by command-line.
-target = "aarch64-linux-android"
+# Waydroid primary ABI; build.py / cargo CLI overrides per target.
+target = "x86_64-linux-android"
 target-dir = "../out/rust"
 
 [target.'cfg(target_os = "android")']

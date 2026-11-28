@@ -42,7 +42,9 @@ abi32_map = {
     "arm64-v8a": "armeabi-v7a",
     "x86_64": "x86",
 }
-default_abis = support_abis.keys() - {"riscv64"}
+# Waydroid fork default build ABIs (docs/adr/0009-waydroid-default-abi-list.md).
+# ARM / riscv64 remain available via config.prop abiList or --abi.
+default_abis = {"x86", "x86_64"}
 support_targets = {"magisk", "magiskinit", "magiskboot", "magiskpolicy", "resetprop"}
 default_targets = support_targets - {"resetprop"}
 rust_targets = default_targets.copy()
@@ -509,13 +511,15 @@ def gen_ide():
     dump_flags_app()
 
     if not args.abi:
-        # Find the first 64-bit abi in build_abis
-        for abi in build_abis.keys():
-            if "64" in abi:
-                args.abi = abi
-                break
-        # If no 64-bit abi is found, use the first abi
-        args.abi = next(iter(build_abis.keys()))
+        if "x86_64" in build_abis:
+            args.abi = "x86_64"
+        else:
+            for abi in build_abis.keys():
+                if "64" in abi:
+                    args.abi = abi
+                    break
+            else:
+                args.abi = next(iter(build_abis.keys()))
 
     set_build_abis({args.abi})
 
@@ -793,12 +797,38 @@ def patch():
 # We allow using several functionality without requirement to set ANDROID_HOME
 @functools.cache
 def adb_path() -> Path:
-    if "ANDROID_HOME" in os.environ or "ANDROID_SDK_ROOT" in os.environ:
-        if paths().adb.exists():
-            return paths().adb
+    if adb_env := os.environ.get("ADB"):
+        adb_bin = Path(adb_env)
+        if adb_bin.is_file():
+            return adb_bin
+
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    if sdk:
+        sdk_adb = Path(sdk) / "platform-tools" / "adb"
+        if sdk_adb.is_file():
+            return sdk_adb
+
     if adb := shutil.which("adb"):
         return Path(adb)
-    error("Command 'adb' cannot be found in PATH")
+
+    sudo_user = os.environ.get("SUDO_USER")
+    if sudo_user and os.geteuid() == 0:
+        try:
+            import pwd
+
+            home = Path(pwd.getpwnam(sudo_user).pw_dir)
+        except KeyError:
+            home = None
+        if home is not None:
+            for sdk_dir in (home / "Android" / "Sdk", home / "Android" / "sdk"):
+                sdk_adb = sdk_dir / "platform-tools" / "adb"
+                if sdk_adb.is_file():
+                    return sdk_adb
+
+    error(
+        "Command 'adb' cannot be found in PATH. Set ANDROID_HOME, export ADB=/path/to/adb, "
+        "or run ./scripts/waydroid/setup.sh without sudo (recommended for Live setup)."
+    )
 
 
 def parse_props(file: Path) -> dict[str, str]:

@@ -70,7 +70,7 @@ def deploy_payload(paths: WaydroidPaths, files: dict[str, Path], dry_run: bool) 
             print(f"  data:    {data_dst}")
             continue
         overlay_dst.parent.mkdir(parents=True, exist_ok=True)
-        paths.magisk_data.mkdir(parents=True, exist_ok=True)
+        data_dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, overlay_dst)
         shutil.copy2(src, data_dst)
         if overlay_dst.suffix == ".sh" or not overlay_dst.suffix:

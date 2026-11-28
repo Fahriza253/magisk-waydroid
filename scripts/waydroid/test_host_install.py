@@ -7,7 +7,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from paths import MARKER_VERSION_LINE, marker_contents
+import os
+import unittest.mock
+
+from paths import MARKER_VERSION_LINE, _xdg_data_home, marker_contents
 
 
 class MarkerTest(unittest.TestCase):
@@ -15,6 +18,20 @@ class MarkerTest(unittest.TestCase):
         text = marker_contents("x86_64")
         self.assertIn(MARKER_VERSION_LINE, text.splitlines())
         self.assertIn("abi=x86_64", text)
+
+
+class PathsTest(unittest.TestCase):
+    def test_xdg_data_home_uses_sudo_user_not_root(self) -> None:
+        lib = Path("/var/lib/waydroid")
+        with (
+            unittest.mock.patch.dict(
+                os.environ,
+                {"SUDO_USER": "thinkpad", "USER": "root", "HOME": "/root"},
+                clear=False,
+            ),
+            unittest.mock.patch("paths._invoking_user_home", return_value=Path("/home/thinkpad")),
+        ):
+            self.assertEqual(_xdg_data_home(lib), Path("/home/thinkpad/.local/share"))
 
 
 class PayloadTest(unittest.TestCase):

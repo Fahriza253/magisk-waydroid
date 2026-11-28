@@ -248,8 +248,8 @@ fn check_data() -> bool {
         }
         let crypto = get_prop(cstr!("ro.crypto.state"));
         return if !crypto.is_empty() {
-            if crypto != "encrypted" {
-                // Unencrypted, we can directly access data
+            if crypto == "unsupported" || crypto != "encrypted" {
+                // Unencrypted / unknown (Waydroid may report "unsupported")
                 true
             } else {
                 // Encrypted, check whether vold is started

@@ -10,7 +10,7 @@ version=string
 outdir=string
 
 # List of ABIs to build, separated with ','
-# Default: armeabi-v7a,x86,arm64-v8a,x86_64
+# Default (this fork): x86,x86_64
 abiList=[string]
 
 #####################################################

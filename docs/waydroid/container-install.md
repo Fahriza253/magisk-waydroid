@@ -42,7 +42,7 @@ survive OTA image upgrades. Prefer enabling overlays.
 
 ```bash
 waydroid session start
-sudo ./scripts/waydroid/setup.sh    # Live setup inside the container
+sudo ./scripts/waydroid/setup.sh    # Live setup (root via lxc-attach; requires lxc-utils)
 ```
 
 Open the Magisk app; it should report **Waydroid container** mode (marker present)

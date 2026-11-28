@@ -27,6 +27,7 @@
 
 ## Building
 
+- This fork’s default `abiList` (when `config.prop` is absent) is **`x86,x86_64`** for Waydroid; see [ADR-0009](adr/0009-waydroid-default-abi-list.md). Set `abiList` in `config.prop` to build other ABIs.
 - To build everything and create the final Magisk APK, run `./build.py all`.
 - **CI (manual debug APK):** In GitHub Actions, run the [Magisk Debug Build](https://github.com/Fahriza253/magisk-waydroid/actions/workflows/debug.yml) workflow (`workflow_dispatch`). It runs `./build.py -v all` on `ubuntu-24.04` and uploads the `out/` directory (including `app-debug.apk`) as a workflow artifact. All GitHub Actions build jobs use Linux only.
 - You can also build specific sub-components; call `./build.py -h` to see all available actions. \
