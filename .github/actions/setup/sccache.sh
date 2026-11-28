@@ -50,14 +50,9 @@ linux_variant() {
   esac
 }
 
-if [ "$RUNNER_OS" = "macOS" ]; then
-  if [ -x /usr/local/bin/sccache ] && ! /usr/local/bin/sccache --version >/dev/null 2>&1; then
-    sudo rm -f /usr/local/bin/sccache
-  fi
-  brew install sccache
-  echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
-elif [ "$RUNNER_OS" = "Linux" ]; then
-  install_from_gh "$(linux_variant)" /usr/local/bin sccache
-elif [ "$RUNNER_OS" = "Windows" ]; then
-  install_from_gh x86_64-pc-windows-msvc "$USERPROFILE/.cargo/bin" sccache.exe
+if [ "$RUNNER_OS" != "Linux" ]; then
+  echo "CI builds are Linux-only (RUNNER_OS=$RUNNER_OS)" >&2
+  exit 1
 fi
+
+install_from_gh "$(linux_variant)" /usr/local/bin sccache

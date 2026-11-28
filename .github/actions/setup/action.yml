@@ -18,13 +18,6 @@ runs:
       with:
         python-version: "3.x"
 
-    - name: Install GNU make
-      if: runner.os == 'macOS'
-      shell: bash
-      run: |
-        brew install make
-        echo 'GNUMAKE=gmake' >> "$GITHUB_ENV"
-
     - name: Cache sccache
       uses: actions/cache@v5
       if: ${{ github.event_name != 'pull_request' }}
@@ -91,7 +84,6 @@ runs:
           !.gradle/caches/build-cache-*
         key: gradle-cache-${{ hashFiles('app/gradle/**') }}
         restore-keys: gradle-cache-
-        enableCrossOsArchive: true
 
     - name: Cache Gradle build cache
       uses: actions/cache@v5
@@ -108,7 +100,6 @@ runs:
         path: .gradle/caches/build-cache-*
         key: gradle-build-cache-${{ github.sha }}
         restore-keys: gradle-build-cache-
-        enableCrossOsArchive: true
 
     - name: Set up NDK
       shell: bash

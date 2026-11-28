@@ -26,9 +26,27 @@ def ndk_path() -> Path:
     return ndk
 
 
-def build_arch(build_type: str, arch: str, ndk: Path) -> None:
+def ndk_toolchain(ndk: Path) -> Path:
+    """ReZygisk common.mk hard-codes linux-x86_64; ONDK matches the host instead."""
+    prebuilt = ndk / "toolchains" / "llvm" / "prebuilt"
+    if not prebuilt.is_dir():
+        raise SystemExit(f"NDK llvm prebuilt directory missing: {prebuilt}")
+    hosts = sorted(p for p in prebuilt.iterdir() if p.is_dir())
+    for host in hosts:
+        if (host / "bin" / "clang").is_file():
+            return host
+    raise SystemExit(
+        f"No host clang found under {prebuilt} (found: {', '.join(p.name for p in hosts) or 'none'})"
+    )
+
+
+def build_arch(build_type: str, arch: str, ndk: Path, toolchain: Path) -> None:
     build_dir = REZYGISK_ROOT / "build"
-    env = {**os.environ, "NDK_PATH": str(ndk)}
+    env = {
+        **os.environ,
+        "NDK_PATH": str(ndk),
+        "TOOLCHAIN": str(toolchain),
+    }
     for component in ("loader", "zygiskd"):
         subprocess.run(
             [
@@ -39,6 +57,7 @@ def build_arch(build_type: str, arch: str, ndk: Path) -> None:
                 f"ARCH={arch}",
                 f"BUILD_DIR={build_dir}",
                 f"NDK_PATH={ndk}",
+                f"TOOLCHAIN={toolchain}",
                 "arch",
             ],
             check=True,
@@ -82,8 +101,10 @@ def stage_arch(build_type: str, abi: str) -> None:
 def main() -> None:
     build_type = "release" if "--release" in sys.argv else "debug"
     ndk = ndk_path()
+    toolchain = ndk_toolchain(ndk)
+    print(f"ReZygisk NDK toolchain: {toolchain}")
     for abi in ARCH_MAKE:
-        build_arch(build_type, ARCH_MAKE[abi], ndk)
+        build_arch(build_type, ARCH_MAKE[abi], ndk, toolchain)
         stage_arch(build_type, abi)
 
 
