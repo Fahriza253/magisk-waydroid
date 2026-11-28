@@ -1,0 +1,6 @@
+# Magisk on Waydroid — container init hooks (see scripts/waydroid/)
+on post-fs-data
+    exec u:r:su:s0 root root -- /system/etc/init/magisk/waydroid-post-fs-data.sh
+
+on property:sys.boot_completed=1
+    exec u:r:su:s0 root root -- /system/etc/init/magisk/waydroid-boot-complete.sh

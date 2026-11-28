@@ -1,3 +1,4 @@
+use crate::bundled_zygisk::{bundled_zygisk_start, use_builtin_zygisk};
 use crate::consts::{APP_DATA_DIR, APP_PACKAGE_NAME, BBPATH, DATABIN, MODULEROOT, SECURE_DIR};
 use crate::daemon::MagiskD;
 use crate::db::MultiuserMode;
@@ -160,6 +161,7 @@ impl MagiskD {
         initialize_denylist();
         self.handle_modules();
         clean_mounts();
+        bundled_zygisk_start();
 
         false
     }
@@ -192,7 +194,8 @@ impl MagiskD {
         }
 
         setup_preinit_dir();
-        if self.zygisk_enabled.load(Ordering::Relaxed) {
+        let zygisk_on = self.zygisk_enabled.load(Ordering::Relaxed);
+        if use_builtin_zygisk(zygisk_on) {
             self.zygisk.lock().reset(true);
         }
     }

@@ -8,6 +8,7 @@ import com.topjohnwu.magisk.arch.BaseViewModel
 import com.topjohnwu.magisk.core.AppContext
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.Info
+import com.topjohnwu.magisk.core.WaydroidTarget
 import com.topjohnwu.magisk.core.ktx.reboot
 import com.topjohnwu.magisk.core.ktx.synchronized
 import com.topjohnwu.magisk.core.ktx.timeFormatStandard
@@ -91,6 +92,16 @@ class FlashViewModel(private val savedState: SavedStateHandle) : BaseViewModel()
         val usb = usbDevice
 
         viewModelScope.launch {
+            val refusal = mutableListOf<String>()
+            val blocked = action in WaydroidTarget.BOOT_IMAGE_BLOCKED_FLASH_ACTIONS &&
+                withContext(Dispatchers.IO) {
+                    WaydroidTarget.appendBootImageInstallRefusal(refusal)
+                }
+            if (blocked) {
+                refusal.forEach { outItems.add(it) }
+                onResult(false)
+                return@launch
+            }
             when (action) {
                 Const.Value.FLASH_ZIP -> {
                     uri ?: return@launch

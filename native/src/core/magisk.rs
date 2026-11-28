@@ -2,6 +2,8 @@ use crate::consts::{APPLET_NAMES, MAGISK_VER_CODE, MAGISK_VERSION, POST_FS_DATA_
 use crate::daemon::connect_daemon;
 use crate::ffi::{RequestCode, denylist_cli, get_magisk_tmp, install_module, unlock_blocks};
 use crate::mount::find_preinit_device;
+use crate::bundled_zygisk::bundled_zygisk_route_active;
+use crate::waydroid::print_waydroid_mode;
 use crate::selinux::restorecon;
 use crate::socket::{Decodable, Encodable};
 use argh::FromArgs;
@@ -39,6 +41,8 @@ Advanced Options (Internal APIs):
    --path                    print Magisk tmpfs mount path
    --denylist ARGS           denylist config CLI
    --preinit-device          resolve a device to store preinit files
+   --waydroid-mode           print 1 if Waydroid target marker is present, else 0
+   --bundled-zygisk-route    print 1 when Waydroid uses Bundled Zygisk routing
 
 Available applets:
      {}
@@ -76,6 +80,8 @@ enum MagiskAction {
     Path(PathCmd),
     DenyList(DenyList),
     PreInitDevice(PreInitDevice),
+    WaydroidMode(WaydroidMode),
+    BundledZygiskRoute(BundledZygiskRoute),
 }
 
 #[derive(FromArgs)]
@@ -180,6 +186,14 @@ struct DenyList {
 #[argh(subcommand, name = "--preinit-device")]
 struct PreInitDevice {}
 
+#[derive(FromArgs)]
+#[argh(subcommand, name = "--waydroid-mode")]
+struct WaydroidMode {}
+
+#[derive(FromArgs)]
+#[argh(subcommand, name = "--bundled-zygisk-route")]
+struct BundledZygiskRoute {}
+
 impl MagiskAction {
     fn exec(self) -> LoggedResult<i32> {
         use MagiskAction::*;
@@ -279,6 +293,13 @@ impl MagiskAction {
                 } else {
                     println!("{name}");
                 }
+            }
+            WaydroidMode(_) => {
+                return Ok(print_waydroid_mode());
+            }
+            BundledZygiskRoute(_) => {
+                println!("{}", i32::from(bundled_zygisk_route_active()));
+                return Ok(0);
             }
         };
         Ok(0)

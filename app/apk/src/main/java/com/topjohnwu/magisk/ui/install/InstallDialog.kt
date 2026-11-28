@@ -188,44 +188,68 @@ fun InstallDialog(
                         MarkdownText(installUiState.notes)
                     }
 
-                    if (!installVm.skipOptions) {
+                    if (!installVm.skipOptions && !installVm.blockBootImageInstall) {
                         InstallOptionsSection()
                     }
 
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                    ) {
-                        SettingsArrow(
-                            title = stringResource(CoreR.string.patch_image),
-                            onClick = {
-                                onDismiss()
-                                installVm.selectMethod(InstallViewModel.Method.PATCH)
-                            },
-                        )
-
-                        if (installVm.isRooted) {
-                            SettingsArrow(
-                                title = stringResource(CoreR.string.direct_install),
-                                onClick = {
-                                    onDismiss()
-                                    installVm.selectMethod(InstallViewModel.Method.DIRECT)
-                                    installVm.install()
-                                },
-                            )
+                    if (installVm.blockBootImageInstall) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            ),
+                        ) {
+                            MarkdownText(stringResource(CoreR.string.waydroid_install_msg))
                         }
-
-                        if (!installVm.noSecondSlot) {
+                    } else {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            ),
+                        ) {
                             SettingsArrow(
-                                title = stringResource(CoreR.string.install_inactive_slot),
+                                title = stringResource(CoreR.string.patch_image),
                                 onClick = {
                                     onDismiss()
-                                    installVm.selectMethod(InstallViewModel.Method.INACTIVE_SLOT)
+                                    installVm.selectMethod(InstallViewModel.Method.PATCH)
                                 },
                             )
+
+                            if (installVm.isRooted) {
+                                SettingsArrow(
+                                    title = stringResource(CoreR.string.direct_install),
+                                    onClick = {
+                                        onDismiss()
+                                        installVm.selectMethod(InstallViewModel.Method.DIRECT)
+                                        installVm.install()
+                                    },
+                                )
+                            }
+
+                            if (!installVm.noSecondSlot) {
+                                SettingsArrow(
+                                    title = stringResource(CoreR.string.install_inactive_slot),
+                                    onClick = {
+                                        onDismiss()
+                                        installVm.selectMethod(InstallViewModel.Method.INACTIVE_SLOT)
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    if (!installVm.isWaydroidContainer && Info.waydroidHeuristic) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            ),
+                        ) {
+                            MarkdownText(stringResource(CoreR.string.waydroid_heuristic_hint))
                         }
                     }
                 }

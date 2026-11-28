@@ -861,7 +861,8 @@ private fun EnvFixComposableDialog(
     onFixEnv: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val needsFullFix = code == 2 ||
+    val needsFullFix =
+        (code == 2 && !Info.isWaydroidMode) ||
         Info.env.versionCode != BuildConfig.APP_VERSION_CODE ||
         Info.env.versionString != BuildConfig.APP_VERSION_NAME
 

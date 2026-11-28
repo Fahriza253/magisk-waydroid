@@ -15,6 +15,8 @@ object Const {
 
     // Paths
     const val MODULE_PATH  = "/data/adb/modules"
+    /** Authoritative Waydroid container marker; see GLOSSARY and [WaydroidTarget]. */
+    const val WAYDROID_TARGET_MARKER = "/data/adb/magisk/waydroid_target"
     const val TMPDIR = "/dev/tmp"
     const val MAGISK_LOG = "/cache/magisk.log"
 

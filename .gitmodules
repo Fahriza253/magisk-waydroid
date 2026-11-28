@@ -22,3 +22,6 @@
 [submodule "xz-embedded"]
 	path = native/src/external/xz-embedded
 	url = https://github.com/tukaani-project/xz-embedded.git
+[submodule "native/src/external/rezygisk"]
+	path = native/src/external/rezygisk
+	url = https://github.com/PerformanC/ReZygisk.git

@@ -28,6 +28,7 @@
 ## Building
 
 - To build everything and create the final Magisk APK, run `./build.py all`.
+- **CI (manual debug APK):** In GitHub Actions, run the [Magisk Debug Build](https://github.com/Fahriza253/magisk-waydroid/actions/workflows/debug.yml) workflow (`workflow_dispatch`). It runs `./build.py -v all` on `macos-26` and uploads the `out/` directory (including `app-debug.apk`) as a workflow artifact.
 - You can also build specific sub-components; call `./build.py -h` to see all available actions. \
   For each action, use `-h` to access help (e.g. `./build.py native -h`).
 - Configure the build by using `config.prop`. A sample `config.prop.sample` is provided.

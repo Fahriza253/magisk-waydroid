@@ -1,0 +1,13 @@
+Bundled Zygisk on Waydroid uses ReZygisk (PerformanC/ReZygisk).
+
+ReZygisk is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, and related copyleft licenses as stated in the ReZygisk repository.
+
+Corresponding source for the version shipped in this fork is available in the
+git submodule at native/src/external/rezygisk and at:
+
+  https://github.com/PerformanC/ReZygisk
+
+ReZygisk incorporates third-party components (for example PLTI, CSOLoader) under
+their respective licenses; see native/src/external/rezygisk and submodule URLs.

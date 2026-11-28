@@ -11,7 +11,6 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.tasks.OutputDirectory
-import org.gradle.api.tasks.StopExecutionException
 import org.gradle.api.tasks.Sync
 import org.gradle.kotlin.dsl.assign
 import org.gradle.kotlin.dsl.filter
@@ -142,9 +141,18 @@ fun Project.setupCoreLib() {
                 from(zipTree(downloadFile(BOOTCTL_DOWNLOAD_URL, BOOTCTL_ZIP_CHECKSUM)))
                 include(abiList.map { "$it/libbootctl.so" })
                 onlyIf {
-                    if (inputs.sourceFiles.files.size != abiList.size * 7)
-                        throw StopExecutionException("Please build binaries first! (./build.py binary)")
-                    true
+                    val expected = abiList.size * 7
+                    val actual = inputs.sourceFiles.files.size
+                    if (actual != expected) {
+                        logger.error(
+                            "syncJniLibs: found $actual native inputs, need $expected "
+                                + "(5 binaries per ABI under native/out/ plus busybox and bootctl). "
+                                + "Run ./build.py native or ./build.py all from the repo root.",
+                        )
+                        false
+                    } else {
+                        true
+                    }
                 }
             }
             variant.sources.jniLibs
@@ -175,6 +183,12 @@ fun Project.setupCoreLib() {
                 from(rootFile("scripts")) {
                     include("util_functions.sh", "boot_patch.sh", "addon.d.sh",
                         "app_functions.sh", "uninstaller.sh", "module_installer.sh")
+                }
+                val rezygiskRoot = rootFile("native/out/rezygisk")
+                if (rezygiskRoot.isDirectory) {
+                    from(rezygiskRoot) {
+                        into("rezygisk")
+                    }
                 }
                 filesMatching("**/util_functions.sh") {
                     filter {

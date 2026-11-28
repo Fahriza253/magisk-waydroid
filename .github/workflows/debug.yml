@@ -1,0 +1,32 @@
+name: Magisk Debug Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: macos-26
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Setup environment
+        uses: ./.github/actions/setup
+        with:
+          is-asset-build: true
+
+      - name: Build debug
+        run: ./build.py -v all
+
+      - name: Stop gradle daemon
+        run: ./app/gradlew --stop
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: magisk-debug-${{ github.sha }}
+          path: out
+          compression-level: 9

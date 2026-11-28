@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+export PYTHONPATH="$ROOT/scripts/waydroid${PYTHONPATH:+:$PYTHONPATH}"
+# Container install only needs Python + an APK; skip env.py (NDK/SDK) unless -b builds.
+exec python3 "$ROOT/scripts/waydroid/install.py" "$@"

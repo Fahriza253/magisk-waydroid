@@ -31,6 +31,8 @@ unsafe extern "C" {
 }
 
 mod bootstages;
+mod bundled_zygisk;
+pub use bundled_zygisk::magisk_use_builtin_zygisk;
 #[path = "../include/consts.rs"]
 mod consts;
 mod daemon;
@@ -45,6 +47,7 @@ mod selinux;
 mod socket;
 mod su;
 mod thread;
+mod waydroid;
 mod zygisk;
 
 #[allow(clippy::needless_lifetimes)]
@@ -206,7 +209,8 @@ pub mod ffi {
 
         #[cxx_name = "connect_daemon"]
         fn connect_daemon_for_cxx(code: RequestCode, create: bool) -> i32;
-        unsafe fn magisk_main(argc: i32, argv: *mut *mut c_char) -> i32;
+        unsafe         fn magisk_main(argc: i32, argv: *mut *mut c_char) -> i32;
+        fn magisk_use_builtin_zygisk() -> bool;
     }
 
     // Default constructors

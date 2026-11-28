@@ -44,6 +44,12 @@ object Info {
         private set
     var isVendorBoot = false
         private set
+    /** Authoritative Waydroid container mode (Waydroid target marker present). */
+    @JvmStatic var isWaydroidMode = false
+        private set
+    /** Heuristic container hints only; does not enable install mode without the marker. */
+    @JvmStatic var waydroidHeuristic = false
+        private set
     @JvmField val isZygiskEnabled = System.getenv("ZYGISK_ENABLED") == "1"
     @JvmStatic val isFDE get() = crypto == "block"
     @JvmStatic var ramdisk = false
@@ -121,6 +127,8 @@ object Info {
         slot = getVar("SLOT")
         legacySAR = getBool("LEGACYSAR")
         isVendorBoot = getBool("VENDORBOOT")
+        isWaydroidMode = getBool("WAYDROID_MODE")
+        waydroidHeuristic = getBool("WAYDROID_HEURISTIC")
 
         // Default presets
         Config.recovery = getBool("RECOVERYMODE")

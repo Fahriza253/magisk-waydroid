@@ -7,6 +7,7 @@ import com.topjohnwu.magisk.core.AppContext
 import com.topjohnwu.magisk.core.BuildConfig.APP_VERSION_CODE
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.Info
+import com.topjohnwu.magisk.core.WaydroidTarget
 import com.topjohnwu.magisk.core.repository.FirmwareCrawler
 import com.topjohnwu.magisk.core.repository.NetworkService
 import com.topjohnwu.magisk.core.utils.UsbBlockDevice
@@ -41,8 +42,10 @@ class InstallViewModel(
 
     val isRooted get() = Info.isRooted
     val isGooglebook get() = Info.isGooglebook
+    val isWaydroidContainer get() = Info.isWaydroidMode
+    val blockBootImageInstall get() = WaydroidTarget.isBootImageInstallBlocked
     val skipOptions = Info.isEmulator || (Info.isSAR && !Info.isFDE && Info.ramdisk)
-    val noSecondSlot = !isRooted || !Info.isAB || Info.isEmulator
+    val noSecondSlot = !isRooted || !Info.isAB || Info.isEmulator || blockBootImageInstall
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
@@ -121,6 +124,7 @@ class InstallViewModel(
     }
 
     fun install() {
+        if (blockBootImageInstall) return
         when (_uiState.value.method) {
             Method.PATCH -> navigateTo(Route.Flash(
                 action = Const.Value.PATCH_FILE,

@@ -526,6 +526,7 @@ check_data() {
   MAGISKBIN="/data/magisk"
   $DATA || MAGISKBIN="/cache/data_adb/magisk"
   $DATA_DE && MAGISKBIN="/data/adb/magisk"
+# Waydroid target marker (authoritative container mode): $MAGISKBIN/waydroid_target (see GLOSSARY.md)
 }
 
 run_migrations() {
@@ -749,3 +750,4 @@ install_module() {
 
 TMPDIR=/dev/tmp
 MAGISKBIN="/data/adb/magisk"
+# Waydroid target marker (authoritative container mode): $MAGISKBIN/waydroid_target (see GLOSSARY.md)

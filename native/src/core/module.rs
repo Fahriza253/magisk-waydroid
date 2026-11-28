@@ -1,3 +1,4 @@
+use crate::bundled_zygisk::use_builtin_zygisk;
 use crate::consts::{MODULEMNT, MODULEROOT, MODULEUPGRADE, WORKERDIR};
 use crate::daemon::MagiskD;
 use crate::ffi::{ModuleInfo, exec_module_scripts, exec_script, get_magisk_tmp};
@@ -887,8 +888,9 @@ impl MagiskD {
             inject_magisk_bins(&mut system, self.is_emulator);
         }
 
-        // Handle zygisk
-        if self.zygisk_enabled.load(Ordering::Acquire) {
+        // Built-in Zygisk is disabled on Waydroid container targets (Bundled Zygisk).
+        let zygisk_on = self.zygisk_enabled.load(Ordering::Acquire);
+        if use_builtin_zygisk(zygisk_on) {
             let mut zygisk = self.zygisk.lock();
             zygisk.set_prop();
             inject_zygisk_bins(&zygisk.lib_name, &mut system);

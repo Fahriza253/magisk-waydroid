@@ -1,4 +1,5 @@
 use crate::bootstages::BootState;
+use crate::bundled_zygisk::use_bundled_zygisk;
 use crate::consts::{
     MAGISK_FILE_CON, MAGISK_FULL_VER, MAGISK_PROC_CON, MAGISK_VER_CODE, MAGISK_VERSION,
     MAIN_CONFIG, MAIN_SOCKET, ROOTMNT, ROOTOVL,
@@ -122,7 +123,10 @@ impl MagiskD {
                 info!("** zygote restarted");
                 self.prune_su_access();
                 scan_deny_apps();
-                if self.zygisk_enabled.load(Ordering::Relaxed) {
+                let zygisk_on = self.zygisk_enabled.load(Ordering::Relaxed);
+                if use_bundled_zygisk(zygisk_on) {
+                    // ReZygisk monitor handles zygote respawns; do not touch native bridge.
+                } else if zygisk_on {
                     self.zygisk.lock().reset(false);
                 }
             }
@@ -138,7 +142,10 @@ impl MagiskD {
                 }
             }
             RequestCode::ZYGISK => {
-                self.zygisk_handler(client);
+                let zygisk_on = self.zygisk_enabled.load(Ordering::Relaxed);
+                if !use_bundled_zygisk(zygisk_on) {
+                    self.zygisk_handler(client);
+                }
             }
             _ => {}
         }

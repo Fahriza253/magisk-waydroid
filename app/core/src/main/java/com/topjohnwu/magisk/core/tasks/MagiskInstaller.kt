@@ -11,6 +11,7 @@ import com.topjohnwu.magisk.core.BuildConfig
 import com.topjohnwu.magisk.core.Config
 import com.topjohnwu.magisk.core.Const
 import com.topjohnwu.magisk.core.Info
+import com.topjohnwu.magisk.core.WaydroidTarget
 import com.topjohnwu.magisk.core.di.ServiceLocator
 import com.topjohnwu.magisk.core.ktx.copyAll
 import com.topjohnwu.magisk.core.ktx.writeTo
@@ -542,6 +543,19 @@ abstract class ConsoleInstaller(
     }
 }
 
+/** Boot-image installers blocked on Waydroid container targets (marker contract). */
+abstract class BootImageConsoleInstaller(
+    console: MutableList<String>,
+    logs: MutableList<String>
+) : ConsoleInstaller(console, logs) {
+    protected abstract suspend fun bootImageWork(): Boolean
+
+    final override suspend fun operations(): Boolean {
+        if (WaydroidTarget.appendBootImageInstallRefusal(console)) return false
+        return bootImageWork()
+    }
+}
+
 abstract class CallBackInstaller : MagiskInstallImpl(DummyList, DummyList) {
     suspend fun exec(callback: (Boolean) -> Unit): Boolean {
         val success = exec()
@@ -557,22 +571,22 @@ class MagiskInstaller {
         private val usbDeviceName: String? = null,
         console: MutableList<String>,
         logs: MutableList<String>
-    ) : ConsoleInstaller(console, logs) {
-        override suspend fun operations() = patchFile(uri, usbDeviceName)
+    ) : BootImageConsoleInstaller(console, logs) {
+        override suspend fun bootImageWork(): Boolean = patchFile(uri, usbDeviceName)
     }
 
     class SecondSlot(
         console: MutableList<String>,
         logs: MutableList<String>
-    ) : ConsoleInstaller(console, logs) {
-        override suspend fun operations() = secondSlot()
+    ) : BootImageConsoleInstaller(console, logs) {
+        override suspend fun bootImageWork(): Boolean = secondSlot()
     }
 
     class Direct(
         console: MutableList<String>,
         logs: MutableList<String>
-    ) : ConsoleInstaller(console, logs) {
-        override suspend fun operations() = direct()
+    ) : BootImageConsoleInstaller(console, logs) {
+        override suspend fun bootImageWork(): Boolean = direct()
     }
 
     class Emulator(

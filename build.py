@@ -18,6 +18,11 @@ from zipfile import ZipFile
 
 sys.dont_write_bytecode = True
 from scripts.env import *
+from scripts.build_waydroid import (
+    build_bundled_zygisk as run_build_bundled_zygisk,
+    register_waydroid_live_subparser,
+    setup_waydroid_live as run_setup_waydroid_live,
+)
 
 # Common constants
 support_abis = {
@@ -142,7 +147,7 @@ def clean_elf():
     ensure_cargo()
     cargo_toml = Path("tools", "elf-cleaner", "Cargo.toml")
     cmds = ["cargo", "run", "--release", "--manifest-path", cargo_toml]
-    if args.verbose == 0:
+    if args.verbose == 0 and not force_out:
         cmds.append("-q")
     elif args.verbose > 1:
         cmds.append("--verbose")
@@ -198,6 +203,7 @@ def build_cpp_src(targets: set[str]):
         cmds.append("B_PROP=1")
 
     if cmds:
+        header("* ndk-build: " + " ".join(c for c in cmds if c.startswith("B_")))
         run_ndk_build(cmds)
         collect_ndk_build()
 
@@ -211,6 +217,7 @@ def build_cpp_src(targets: set[str]):
 
     if cmds:
         cmds.append("B_CRT0=1")
+        header("* ndk-build: " + " ".join(c for c in cmds if c.startswith("B_")))
         run_ndk_build(cmds)
         collect_ndk_build()
 
@@ -237,7 +244,7 @@ def build_rust_src(targets: set[str]):
         profile = "release"
     else:
         profile = "debug"
-    if args.verbose == 0:
+    if args.verbose == 0 and not force_out:
         cmds.append("-q")
     elif args.verbose > 1:
         cmds.append("--verbose")
@@ -247,6 +254,7 @@ def build_rust_src(targets: set[str]):
         cmds.append(triple)
 
     for tgt in targets:
+        header(f"* cargo build -p {tgt} ({', '.join(build_abis.keys())})")
         proc = execv([*cmds, "-p", tgt])
         if proc.returncode != 0:
             error("Build binary failed!")
@@ -305,7 +313,26 @@ def dump_flags_native():
     write_if_diff(native_gen_path / "flags.rs", rust_flag_txt)
 
 
+NATIVE_JNI_PER_ABI = (
+    "magisk",
+    "magiskboot",
+    "magiskinit",
+    "magiskpolicy",
+    "libinit-ld.so",
+)
+
+
+def native_jni_libs_ready() -> bool:
+    for abi in build_abis:
+        arch_out = Path("native", "out", abi)
+        if not all((arch_out / name).is_file() for name in NATIVE_JNI_PER_ABI):
+            return False
+    return True
+
+
 def build_native():
+    global force_out
+    force_out = True
     ensure_toolchain()
 
     if "targets" not in vars(args) or not args.targets:
@@ -316,10 +343,24 @@ def build_native():
             return
 
     header("* Building: " + " ".join(targets))
+    print(
+        f"* ABIs: {', '.join(build_abis.keys())}\n"
+        "* Compiler output streams below (several minutes for a full native build).\n"
+    )
 
     dump_flags_native()
+    header("* Rust")
     build_rust_src(targets)
+    header("* C++ (ndk-build)")
     build_cpp_src(targets)
+    run_build_bundled_zygisk(
+        args=args,
+        build_abis=build_abis,
+        execv=execv,
+        header=header,
+        error=error,
+        ensure_toolchain=ensure_toolchain,
+    )
 
 
 ############
@@ -367,6 +408,16 @@ def build_apk(module: str):
 
 
 def build_app():
+    global force_out
+    force_out = True
+    if not native_jni_libs_ready():
+        header("* Native binaries missing; building native first")
+        build_native()
+        if not native_jni_libs_ready():
+            error(
+                "Native build finished but JNI inputs are still missing in "
+                "native/out/. Check the native build log."
+            )
     header("* Building the Magisk app")
     apk = build_apk(":apk")
 
@@ -692,11 +743,23 @@ def push_files(files: list[Path], push_apk: bool = False):
 def setup_avd():
     header("* Setting up emulator")
 
-    push_files([Path("scripts", "avd_setup.sh")], push_apk=True)
+    push_files([Path("scripts", "live_setup_core.sh"), Path("scripts", "avd_setup.sh")], push_apk=True)
 
     proc = execv([adb_path(), "shell", "sh", "/data/local/tmp/avd_setup.sh"])
     if proc.returncode != 0:
         error("avd_setup.sh failed!")
+
+
+def setup_waydroid_live():
+    run_setup_waydroid_live(
+        args,
+        header=header,
+        error=error,
+        execv=execv,
+        adb_path=adb_path,
+        build_all=build_all,
+        push_files=push_files,
+    )
 
 
 def patch():
@@ -845,6 +908,8 @@ def parse_args():
         "-b", "--build", action="store_true", help="build before patching"
     )
 
+    wd_parser = register_waydroid_live_subparser(subparsers)
+
     patch_parser = subparsers.add_parser(
         "patch", help="patch boot image or AVD ramdisk.img via ADB"
     )
@@ -892,6 +957,7 @@ def parse_args():
     app_parser.set_defaults(func=build_app)
     test_parser.set_defaults(func=build_test)
     emu_parser.set_defaults(func=setup_avd)
+    wd_parser.set_defaults(func=setup_waydroid_live)
     patch_parser.set_defaults(func=patch)
     clean_parser.set_defaults(func=cleanup)
     ndk_parser.set_defaults(func=setup_ndk)

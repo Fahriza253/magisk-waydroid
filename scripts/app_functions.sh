@@ -18,7 +18,11 @@ env_check() {
     [ -f "$MAGISKBIN/magiskpolicy" ] || return 1
   fi
   if [ "$2" -ge 25210 ]; then
-    [ -b "$MAGISKTMP/.magisk/device/preinit" ] || [ -b "$MAGISKTMP/.magisk/block/preinit" ] || return 2
+    if [ -f /data/adb/magisk/waydroid_target ] && grep -xqF 'version=1' /data/adb/magisk/waydroid_target; then
+      :
+    else
+      [ -b "$MAGISKTMP/.magisk/device/preinit" ] || [ -b "$MAGISKTMP/.magisk/block/preinit" ] || return 2
+    fi
   fi
   grep -xqF "MAGISK_VER='$1'" "$MAGISKBIN/util_functions.sh" || return 3
   grep -xqF "MAGISK_VER_CODE=$2" "$MAGISKBIN/util_functions.sh" || return 3
@@ -59,6 +63,11 @@ fix_env() {
 # $1 = install dir
 # $2 = boot partition
 direct_install() {
+  read_waydroid_target_marker
+  if $WAYDROID_MODE; then
+    echo "! Boot-image install is not available on Waydroid container targets"
+    return 3
+  fi
   echo "- Flashing new boot image"
   flash_image $1/new-boot.img $2
   case $? in
@@ -149,6 +158,27 @@ check_boot_ramdisk() {
   fi
 
   return 0
+}
+
+# Authoritative Waydroid target marker (see GLOSSARY.md)
+WAYDROID_TARGET_MARKER="/data/adb/magisk/waydroid_target"
+
+read_waydroid_target_marker() {
+  WAYDROID_MODE=false
+  WAYDROID_HEURISTIC=false
+  if [ -f "$WAYDROID_TARGET_MARKER" ] && grep -xqF 'version=1' "$WAYDROID_TARGET_MARKER"; then
+    WAYDROID_MODE=true
+  fi
+  grep_prop waydroid /vendor/build.prop /system/build.prop 2>/dev/null | grep -qi waydroid && \
+    WAYDROID_HEURISTIC=true
+  [ "$(getprop ro.boot.waydroid 2>/dev/null)" = "1" ] && WAYDROID_HEURISTIC=true
+  [ "$(getprop ro.waydroid 2>/dev/null)" = "1" ] && WAYDROID_HEURISTIC=true
+  brand=$(getprop ro.product.brand 2>/dev/null)
+  model=$(getprop ro.product.model 2>/dev/null)
+  name=$(getprop ro.product.name 2>/dev/null)
+  echo "$brand" | grep -qi waydroid && WAYDROID_HEURISTIC=true
+  echo "$model" | grep -qi waydroid && WAYDROID_HEURISTIC=true
+  echo "$name" | grep -qi waydroid && WAYDROID_HEURISTIC=true
 }
 
 check_encryption() {
@@ -356,6 +386,7 @@ app_init() {
   get_flags >/dev/null
   run_migrations >/dev/null
   check_encryption
+  read_waydroid_target_marker
 
   # Dump variables
   printvar SLOT
@@ -369,6 +400,8 @@ app_init() {
   printvar KEEPVERITY
   printvar KEEPFORCEENCRYPT
   printvar VENDORBOOT
+  printvar WAYDROID_MODE
+  printvar WAYDROID_HEURISTIC
 }
 
 export BOOTMODE=true

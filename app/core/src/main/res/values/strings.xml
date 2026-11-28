@@ -58,6 +58,8 @@
     <string name="usb_overwrite_warning">All data on the selected USB drive will be permanently erased.</string>
     <string name="reboot_delay_toast">Rebooting in 5 seconds…</string>
     <string name="flash_screen_title">Installation</string>
+    <string name="waydroid_install_msg">This device is a **Waydroid container** (Waydroid target marker present).\n\n**Boot-image install**, Direct Install, and inactive-slot install are not available here. On your Linux host run `scripts/waydroid/install install`, then `scripts/waydroid/setup.sh`. Use this app for modules and superuser settings.</string>
+    <string name="waydroid_heuristic_hint">The environment looks container-like, but the **Waydroid target marker** is missing under `/data/adb`. Heuristics alone do not enable container install mode—use the **Host installer** to write the marker.</string>
 
     <!--Superuser-->
     <string name="deny">Deny</string>
