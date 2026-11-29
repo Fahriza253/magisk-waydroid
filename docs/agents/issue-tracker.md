@@ -1,6 +1,8 @@
-# Issue tracker: GitHub
+# Issue tracker (agents)
 
-Issues and specs for this repo live as GitHub issues on the **fork** `Fahriza253/magisk-waydroid`. Use the `gh` CLI for all operations.
+For humans: open issues at https://github.com/Fahriza253/magisk-waydroid/issues
+
+This page is for automation using the `gh` CLI on the fork **Fahriza253/magisk-waydroid**.
 
 ## Repo target
 

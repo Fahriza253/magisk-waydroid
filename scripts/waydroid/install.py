@@ -135,9 +135,12 @@ def cmd_install(args: argparse.Namespace) -> None:
 
     with tempfile.TemporaryDirectory(prefix="magisk-waydroid-") as tmp:
         staging = Path(tmp)
-        for hook in HOOK_SCRIPTS:
-            shutil.copy2(ASSETS / hook, staging / hook)
         payload = extract_apk_payload(apk, staging)
+        for hook in HOOK_SCRIPTS:
+            dest = staging / hook
+            shutil.copy2(ASSETS / hook, dest)
+            dest.chmod(0o755)
+            payload[hook] = dest
         if LIVE_SETUP_CORE.is_file():
             dest_core = staging / "live_setup_core.sh"
             shutil.copy2(LIVE_SETUP_CORE, dest_core)

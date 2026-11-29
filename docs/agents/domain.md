@@ -1,6 +1,6 @@
-# Domain Docs
+# Domain docs (for agents)
 
-How the engineering skills should consume this repo's domain documentation when exploring the codebase.
+Humans can use [GLOSSARY.md](../../GLOSSARY.md) and [docs/adr/](../adr/) directly. This page is for **skills and agents** exploring the codebase.
 
 ## Before exploring, read these
 

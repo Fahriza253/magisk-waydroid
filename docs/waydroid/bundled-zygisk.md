@@ -1,8 +1,8 @@
-# Bundled Zygisk (ReZygisk) on Waydroid
+# Bundled Zygisk (ReZygisk)
 
-On **Waydroid container** targets (valid **Waydroid target marker**), enabling Zygisk
-in Magisk settings runs **Bundled Zygisk** (ReZygisk) instead of **Built-in Zygisk**.
-The settings toggle is unchanged; built-in hooks stay off to avoid dual-Zygisk conflicts.
+**In short:** on Waydroid, turn on Zygisk in the Magisk app as usual. This fork runs **ReZygisk** under the hood instead of stock Magisk Zygisk, so you do not get two Zygisk implementations at once.
+
+You need a valid **Waydroid target marker** (created by the host installer).
 
 ## Build
 

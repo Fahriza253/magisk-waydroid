@@ -36,7 +36,31 @@ if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
 fi
 
 if command -v waydroid >/dev/null 2>&1; then
+  if ! waydroid status 2>/dev/null | grep -q "Container:[[:space:]]*RUNNING"; then
+    echo "! Waydroid container is not running." >&2
+    exit 1
+  fi
+  if ! waydroid status 2>/dev/null | grep -q "Session:[[:space:]]*RUNNING"; then
+    echo "* Session stopped — starting session (needed for adb)"
+    waydroid session start || {
+      echo "! waydroid session start failed; check waydroid status and retry." >&2
+      exit 1
+    }
+  fi
   waydroid adb connect >/dev/null 2>&1 || true
 fi
 
-exec "$ROOT/build.py" waydroid-live "$@"
+_QUIET=0
+BUILD_ARGS=()
+for _arg in "$@"; do
+  case "$_arg" in
+    -q|--quiet) _QUIET=1 ;;
+    *) BUILD_ARGS+=("$_arg") ;;
+  esac
+done
+
+if [ "$_QUIET" -eq 1 ]; then
+  exec "$ROOT/build.py" waydroid-live "${BUILD_ARGS[@]}"
+fi
+# Show adb push / lxc-attach output; use --quiet to restore the old silent host phase.
+exec "$ROOT/build.py" -v waydroid-live "${BUILD_ARGS[@]}"

@@ -42,5 +42,15 @@ class PayloadTest(unittest.TestCase):
             default_apk()
 
 
+class InstallStagingTest(unittest.TestCase):
+    def test_hook_scripts_must_be_in_install_payload(self) -> None:
+        """Regression: init hooks were staged but never deployed (see waydroid-post-fs-data.sh)."""
+        hooks = ("waydroid-post-fs-data.sh", "waydroid-boot-complete.sh")
+        install_py = Path(__file__).resolve().parent / "install.py"
+        text = install_py.read_text(encoding="utf-8")
+        self.assertIn("for hook in HOOK_SCRIPTS", text)
+        self.assertIn("payload[hook] = dest", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
-# Triage Labels
+# Triage labels (agents)
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+Maintainers use these GitHub labels on issues. This table matches vocabulary in triage skills.
 
 | Label in mattpocock/skills | Label in our tracker | Meaning                                  |
 | -------------------------- | -------------------- | ---------------------------------------- |

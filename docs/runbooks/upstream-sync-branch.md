@@ -1,13 +1,10 @@
-# Upstream sync branch runbook
+# Upstream sync branch
 
-Contributor guide for tracking [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)
-releases into this fork without rebasing Waydroid-only work on every upstream commit.
+**In short:** merge new [upstream Magisk](https://github.com/topjohnwu/Magisk) releases into branch `upstream-sync`, fix conflicts, then bring changes into `dev` when you are ready—not on every upstream commit.
 
-**Decision:** [ADR-0006: Upstream sync via upstream-sync branch](../adr/0006-upstream-sync-branch.md)
+**Why:** [ADR-0006](../adr/0006-upstream-sync-branch.md) · **Term:** [GLOSSARY — upstream sync branch](../../GLOSSARY.md#fork-workflow)
 
-**Glossary:** [**Upstream sync branch**](../../GLOSSARY.md#fork-workflow) — a long-lived
-git branch used to merge releases from upstream Magisk before selective integration
-into Waydroid development work.
+Detailed contributor guide follows.
 
 ## Goals
 

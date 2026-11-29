@@ -28,3 +28,17 @@ With the emulator running and accessible via ADB, run `./build.py emulator [path
 For a persistent installation on an Android Virtual Device (AVD), you can patch its `ramdisk.img` directly on your host machine using `./build.py patch --avd <path/to/ramdisk.img> [output]`.
 
 These commands are tested on the official Android Virtual Device (AVD) shipped alongside Android Studio; other emulators may work, but the emulator must have SELinux enabled.
+
+## Waydroid (this fork)
+
+**How do I install Magisk in Waydroid?**
+
+Use the host installer and live setup — not the phone “patch boot image” flow. Start with [waydroid/README.md](waydroid/README.md).
+
+**Does Zygisk work on Waydroid?**
+
+Yes, when you enable Zygisk in the Magisk app. This fork bundles **ReZygisk** on Waydroid. See [waydroid/bundled-zygisk.md](waydroid/bundled-zygisk.md).
+
+**After `waydroid session stop`, root is gone.**
+
+That is common. Run `sudo ./scripts/waydroid/bootstrap.sh` after `waydroid session start`, or reboot inside the container. See [waydroid/live-setup.md](waydroid/live-setup.md).

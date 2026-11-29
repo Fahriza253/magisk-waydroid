@@ -136,17 +136,30 @@ impl MagiskD {
             return true;
         }
 
+        let waydroid_live_quick = is_waydroid_target_mode()
+            && get_prop(cstr!("sys.boot_completed")) == "1"
+            && std::env::var_os("WAYDROID_LIVE_SETUP").is_some();
+
         // Check safe mode
+        if waydroid_live_quick {
+            self.set_db_setting(DbEntryKey::BootloopCount, 0).log_ok();
+        } else {
+            let boot_cnt = self.get_db_setting(DbEntryKey::BootloopCount);
+            self.set_db_setting(DbEntryKey::BootloopCount, boot_cnt + 1)
+                .log()
+                .ok();
+        }
         let boot_cnt = self.get_db_setting(DbEntryKey::BootloopCount);
-        self.set_db_setting(DbEntryKey::BootloopCount, boot_cnt + 1)
-            .log()
-            .ok();
         // Waydroid session restarts may run post-fs-data more than once before boot-complete.
         let bootloop_triggered = boot_cnt >= 2 && !is_waydroid_target_mode();
-        let safe_mode = bootloop_triggered
-            || get_prop(cstr!("persist.sys.safemode")) == "1"
-            || get_prop(cstr!("ro.sys.safemode")) == "1"
-            || check_key_combo();
+        let safe_mode = if waydroid_live_quick {
+            false
+        } else {
+            bootloop_triggered
+                || get_prop(cstr!("persist.sys.safemode")) == "1"
+                || get_prop(cstr!("ro.sys.safemode")) == "1"
+                || check_key_combo()
+        };
 
         if safe_mode {
             info!("* Safe mode triggered");
@@ -156,11 +169,19 @@ impl MagiskD {
             return true;
         }
 
-        exec_common_scripts(cstr!("post-fs-data"));
         self.zygisk_enabled.store(
             self.get_db_setting(DbEntryKey::ZygiskConfig) != 0,
             Ordering::Release,
         );
+
+        if waydroid_live_quick {
+            info!("* Waydroid live setup: fast post-fs-data (skip module remount)");
+            initialize_denylist();
+            bundled_zygisk_start();
+            return false;
+        }
+
+        exec_common_scripts(cstr!("post-fs-data"));
         initialize_denylist();
         self.handle_modules();
         clean_mounts();

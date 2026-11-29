@@ -90,10 +90,25 @@ install_bins_from_magiskbin() {
   ln -sf $MAGISKTMP/magiskpolicy $MAGISKTMP/supolicy
 }
 
-# Idempotent MAGISKTMP bootstrap for Waydroid cold boot (init hooks).
-# Live setup uses run_magisk_live_setup; container reboot must recreate /sbin tmpfs
-# so magiskd can bind its socket (see get_magisk_tmp() in native).
+WAYDROID_ONTMP=/data/adb/magisk/ontmp
+
+waydroid_marker_present() {
+  [ -f /data/adb/magisk/waydroid_target ] \
+    && grep -xqF 'version=1' /data/adb/magisk/waydroid_target
+}
+
+waydroid_selinux_live_ok() {
+  [ -d /sys/fs/selinux ] && [ -f /sys/fs/selinux/load ]
+}
+
+# Idempotent MAGISKTMP bootstrap for Waydroid (init hooks + session recovery).
+# Container targets use persistent $WAYDROID_ONTMP (native get_magisk_tmp()).
 waydroid_magisktmp_ready() {
+  if [ -d "$WAYDROID_ONTMP/.magisk" ] && [ -x "$WAYDROID_ONTMP/magisk" ]; then
+    MAGISKTMP=$WAYDROID_ONTMP
+    export MAGISKTMP
+    return 0
+  fi
   if [ -d /debug_ramdisk/.magisk ] && [ -x /debug_ramdisk/magisk ]; then
     MAGISKTMP=/debug_ramdisk
     export MAGISKTMP
@@ -107,11 +122,28 @@ waydroid_magisktmp_ready() {
   return 1
 }
 
+waydroid_setup_ontmp() {
+  MAGISKTMP=$WAYDROID_ONTMP
+  export MAGISKTMP
+  mkdir -p "$MAGISKTMP/.magisk/device" "$MAGISKTMP/.magisk/worker"
+  if ! mount | grep -q " $MAGISKTMP/.magisk/worker "; then
+    mount_tmpfs "$MAGISKTMP/.magisk/worker"
+    mount --make-private "$MAGISKTMP/.magisk/worker" 2>/dev/null || true
+  fi
+  [ -f "$MAGISKTMP/.magisk/config" ] || touch "$MAGISKTMP/.magisk/config"
+  install_bins_from_magiskbin
+}
+
 waydroid_persistent_bootstrap() {
   MAGISKBIN=/data/adb/magisk
   [ -x "$MAGISKBIN/magisk" ] || return 1
 
   if waydroid_magisktmp_ready; then
+    return 0
+  fi
+
+  if waydroid_marker_present; then
+    waydroid_setup_ontmp
     return 0
   fi
 
@@ -127,6 +159,22 @@ waydroid_persistent_bootstrap() {
   return 0
 }
 
+waydroid_apply_live_policy() {
+  waydroid_magisktmp_ready || waydroid_persistent_bootstrap || return 0
+  if ! waydroid_selinux_live_ok; then
+    return 0
+  fi
+  [ -x "$MAGISKTMP/magiskpolicy" ] || return 0
+  if [ -f /vendor/etc/selinux/precompiled_sepolicy ]; then
+    "$MAGISKTMP/magiskpolicy" --load /vendor/etc/selinux/precompiled_sepolicy --live --magisk
+  elif [ -f /sepolicy ]; then
+    "$MAGISKTMP/magiskpolicy" --load /sepolicy --live --magisk
+  else
+    "$MAGISKTMP/magiskpolicy" --live --magisk
+  fi
+  return 0
+}
+
 write_waydroid_target_marker() {
   local marker="/data/adb/magisk/waydroid_target"
   mkdir -p /data/adb/magisk 2>/dev/null
@@ -136,67 +184,115 @@ write_waydroid_target_marker() {
 
 WAYDROID_LIVE_LOG=/data/adb/magisk/waydroid-live-setup.log
 
+waydroid_live_progress() {
+  echo "- $*" >&2
+  echo "- $*" >>"$WAYDROID_LIVE_LOG"
+}
+
 run_magisk_stage() {
+  waydroid_live_progress "run: $*"
   "$@" >>"$WAYDROID_LIVE_LOG" 2>&1 || return 1
+}
+
+waydroid_android_booted() {
+  [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ]
 }
 
 run_magisk_live_setup() {
   local mode="${1:-cwd}"
   local write_marker="${2:-0}"
+  local quick=0
 
   : >"$WAYDROID_LIVE_LOG"
+  unset WAYDROID_LIVE_SETUP
+  if waydroid_marker_present && waydroid_android_booted; then
+    export WAYDROID_LIVE_SETUP=1
+    waydroid_live_progress "fast post-fs-data enabled (modules reconcile on container reboot)"
+  fi
 
+  if waydroid_marker_present && waydroid_magisktmp_ready; then
+    quick=1
+    waydroid_live_progress "fast path: Waydroid marker and MAGISKTMP already ready"
+  fi
+
+  if [ "$quick" = 1 ]; then
+  [ "$write_marker" = "1" ] && write_waydroid_target_marker
+  run_magisk_stage $MAGISKTMP/magisk --stop || true
+  else
+  waydroid_live_progress "full bootstrap: stopping services and preparing MAGISKTMP"
   magisk --stop 2>/dev/null
   stop
   if [ -d /debug_ramdisk ]; then
     umount -l /debug_ramdisk 2>/dev/null
   fi
 
-  setprop sys.boot_completed 0
+  if ! waydroid_marker_present; then
+    setprop sys.boot_completed 0
+  fi
 
   if ! grep -q ' /cache ' /proc/mounts; then
     mount -t tmpfs -o 'mode=0755' tmpfs /cache
   fi
 
-  resolve_magisktmp
-
-  mkdir -p $MAGISKTMP/.magisk/device
-  mkdir -p $MAGISKTMP/.magisk/worker
-  mount_tmpfs $MAGISKTMP/.magisk/worker
-  mount --make-private $MAGISKTMP/.magisk/worker
-  touch $MAGISKTMP/.magisk/config
-  touch $MAGISKTMP/.magisk/live
-
-  if [ "$mode" = "magiskbin" ]; then
-    install_bins_from_magiskbin
+  if waydroid_marker_present; then
+    [ "$write_marker" = "1" ] && write_waydroid_target_marker
+    waydroid_live_progress "container install marker present — bootstrapping MAGISKTMP"
+    waydroid_persistent_bootstrap || return 1
+    touch $MAGISKTMP/.magisk/live
   else
-    install_bins_from_cwd
-    ln -s ./magisk $MAGISKTMP/su
-    ln -s ./magisk $MAGISKTMP/resetprop
-    ln -s ./magiskpolicy $MAGISKTMP/supolicy
+    resolve_magisktmp
+
+    mkdir -p $MAGISKTMP/.magisk/device
+    mkdir -p $MAGISKTMP/.magisk/worker
+    mount_tmpfs $MAGISKTMP/.magisk/worker
+    mount --make-private $MAGISKTMP/.magisk/worker
+    touch $MAGISKTMP/.magisk/config
+    touch $MAGISKTMP/.magisk/live
+
+    if [ "$mode" = "magiskbin" ]; then
+      install_bins_from_magiskbin
+    else
+      install_bins_from_cwd
+      ln -s ./magisk $MAGISKTMP/su
+      ln -s ./magisk $MAGISKTMP/resetprop
+      ln -s ./magiskpolicy $MAGISKTMP/supolicy
+    fi
+  fi
   fi
 
-  [ "$write_marker" = "1" ] && write_waydroid_target_marker
-
+  if [ "$quick" = 0 ]; then
+  waydroid_live_progress "preinit device probe (optional on Waydroid)"
   MAKEDEV=0 $MAGISKTMP/magisk --preinit-device 2>&1 || true
+  fi
 
-  RULESCMD=""
-  rule="$MAGISKTMP/.magisk/preinit/sepolicy.rule"
-  [ -f "$rule" ] && RULESCMD="--apply $rule"
+  if [ "$quick" = 1 ] || waydroid_marker_present; then
+    waydroid_live_progress "applying live SELinux policy (Waydroid)"
+    waydroid_apply_live_policy >>"$WAYDROID_LIVE_LOG" 2>&1 || true
+  else
+    RULESCMD=""
+    rule="$MAGISKTMP/.magisk/preinit/sepolicy.rule"
+    [ -f "$rule" ] && RULESCMD="--apply $rule"
 
-  if [ -d /sys/fs/selinux ]; then
-    if [ -f /vendor/etc/selinux/precompiled_sepolicy ]; then
-      run_magisk_stage $MAGISKTMP/magiskpolicy --load /vendor/etc/selinux/precompiled_sepolicy --live --magisk $RULESCMD || return 1
-    elif [ -f /sepolicy ]; then
-      run_magisk_stage $MAGISKTMP/magiskpolicy --load /sepolicy --live --magisk $RULESCMD || return 1
-    else
-      run_magisk_stage $MAGISKTMP/magiskpolicy --live --magisk $RULESCMD || return 1
+    if [ -d /sys/fs/selinux ]; then
+      if [ -f /vendor/etc/selinux/precompiled_sepolicy ]; then
+        run_magisk_stage $MAGISKTMP/magiskpolicy --load /vendor/etc/selinux/precompiled_sepolicy --live --magisk $RULESCMD || return 1
+      elif [ -f /sepolicy ]; then
+        run_magisk_stage $MAGISKTMP/magiskpolicy --load /sepolicy --live --magisk $RULESCMD || return 1
+      else
+        run_magisk_stage $MAGISKTMP/magiskpolicy --live --magisk $RULESCMD || return 1
+      fi
     fi
   fi
 
+  waydroid_live_progress "magisk --post-fs-data"
   run_magisk_stage $MAGISKTMP/magisk --post-fs-data || return 1
-  start
+  if [ "$quick" = 0 ] && ! waydroid_marker_present; then
+    waydroid_live_progress "android start"
+    start
+  fi
   run_magisk_stage $MAGISKTMP/magisk --service || return 1
-  sleep 2
+  [ "$quick" = 1 ] || sleep 1
   run_magisk_stage $MAGISKTMP/magisk --boot-complete || return 1
+  unset WAYDROID_LIVE_SETUP
+  waydroid_live_progress "live setup stages complete"
 }

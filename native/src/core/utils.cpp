@@ -41,6 +41,9 @@ const char *get_magisk_tmp() {
             path = "/debug_ramdisk";
         } else if (access("/sbin/" INTLROOT, F_OK) == 0) {
             path = "/sbin";
+        } else if (access(DATABIN "/ontmp/" INTLROOT, F_OK) == 0) {
+            // Waydroid container: persistent runtime dir (survives session stop/start)
+            path = DATABIN "/ontmp";
         } else {
             path = "";
         }
