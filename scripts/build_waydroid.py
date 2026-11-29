@@ -3,10 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import os
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+_waydroid_dir = Path(__file__).resolve().parent / "waydroid"
+if str(_waydroid_dir) not in sys.path:
+    sys.path.insert(0, str(_waydroid_dir))
+import host_container
+
+ADB_TIMEOUT_SEC = host_container.ADB_TIMEOUT_SEC
 
 
 def build_bundled_zygisk(
@@ -32,6 +41,136 @@ def build_bundled_zygisk(
         error("Bundled Zygisk (ReZygisk) build failed!")
 
 
+def _adb_io(*, verbose: bool) -> int | None:
+    return None if verbose else subprocess.DEVNULL
+
+
+def _run_adb(
+    cmd: list[str | Path],
+    *,
+    verbose: bool,
+    error: Callable[[str], None],
+    timeout_msg: str,
+) -> subprocess.CompletedProcess[str] | None:
+    try:
+        return subprocess.run(
+            [str(c) for c in cmd],
+            stdout=_adb_io(verbose=verbose),
+            stderr=_adb_io(verbose=verbose),
+            timeout=ADB_TIMEOUT_SEC,
+        )
+    except subprocess.TimeoutExpired:
+        error(timeout_msg)
+        return None
+
+
+def _ensure_adb_shell(
+    *,
+    adb_path: Callable[[], Path],
+    error: Callable[[str], None],
+    verbose: bool,
+) -> None:
+    proc = _run_adb(
+        [adb_path(), "shell", "echo", "ok"],
+        verbose=verbose,
+        error=error,
+        timeout_msg=(
+            f"adb shell timed out after {ADB_TIMEOUT_SEC}s. "
+            "Run `waydroid session start`, confirm `adb devices` shows `device`, "
+            "then retry `sudo ./scripts/waydroid/setup.sh`."
+        ),
+    )
+    if proc is None:
+        return
+    if proc.returncode == 0:
+        return
+    error(
+        "adb cannot reach the Waydroid container. Run `waydroid session start`, "
+        "confirm `adb devices` lists the container, then retry `./scripts/waydroid/setup.sh`."
+    )
+
+
+def _push_live_setup_scripts(
+    files: list[Path],
+    *,
+    header: Callable[[str], None],
+    adb_path: Callable[[], Path],
+    error: Callable[[str], None],
+    verbose: bool,
+) -> None:
+    header("* Checking adb connection to container")
+    _ensure_adb_shell(adb_path=adb_path, error=error, verbose=verbose)
+    header("* Pushing live setup scripts to /data/local/tmp")
+    proc = _run_adb(
+        [adb_path(), "push", *[str(f) for f in files], "/data/local/tmp"],
+        verbose=verbose,
+        error=error,
+        timeout_msg=(
+            f"adb push timed out after {ADB_TIMEOUT_SEC}s. "
+            "Check that the Waydroid session is running, then retry."
+        ),
+    )
+    if proc is None:
+        return
+    if proc.returncode != 0:
+        error("adb push failed!")
+
+
+def _run_live_setup_in_container(
+    shell_cmd: list[str],
+    *,
+    header: Callable[[str], None],
+    execv: Callable[..., Any],
+    adb_path: Callable[[], Path],
+    error: Callable[[str], None],
+    verbose: bool,
+) -> None:
+    lxc_cmd = host_container.lxc_attach_cmd(shell_cmd)
+    if lxc_cmd:
+        header("* Live setup in container (root via lxc-attach)")
+        header(
+            f"* Stages log: /data/adb/magisk/waydroid-live-setup.log "
+            f"(timeout {ADB_TIMEOUT_SEC}s per adb step on the host)"
+        )
+        try:
+            proc = subprocess.run(
+                [str(c) for c in lxc_cmd],
+                stdout=_adb_io(verbose=verbose),
+                stderr=_adb_io(verbose=verbose),
+                timeout=None,
+            )
+        except subprocess.TimeoutExpired:
+            error("lxc-attach timed out unexpectedly")
+            return
+        if proc.returncode == 0:
+            header("* Live setup finished")
+            return
+        if os.geteuid() != 0 and lxc_cmd[0] == "sudo":
+            error(
+                "lxc-attach failed (sudo required on the host). "
+                "Re-run: sudo ./scripts/waydroid/setup.sh"
+            )
+        error("waydroid live_setup.sh failed!")
+
+    header("* Live setup in container (adb shell)")
+    proc = _run_adb(
+        [adb_path(), "shell", *shell_cmd],
+        verbose=verbose,
+        error=error,
+        timeout_msg=(
+            f"adb shell live setup timed out after {ADB_TIMEOUT_SEC}s. "
+            "Use sudo so lxc-attach can run as root: sudo ./scripts/waydroid/setup.sh"
+        ),
+    )
+    if proc is None:
+        return
+    if proc.returncode != 0:
+        error(
+            "waydroid live_setup.sh failed! On Waydroid, live setup needs root "
+            "(install lxc-utils and use sudo ./scripts/waydroid/setup.sh)."
+        )
+
+
 def setup_waydroid_live(
     args: argparse.Namespace,
     *,
@@ -42,16 +181,27 @@ def setup_waydroid_live(
     build_all: Callable[[], None],
     push_files: Callable[..., None],
 ) -> None:
+    verbose = bool(getattr(args, "verbose", 0) > 0)
     header("* Waydroid / container live setup")
 
     files = [
         Path("scripts", "live_setup_core.sh"),
+        Path("scripts", "waydroid", "waydroid_runtime.sh"),
         Path("scripts", "waydroid", "live_setup.sh"),
     ]
     push_apk = args.from_cwd or bool(args.apk)
     if args.build:
         build_all()
-    push_files(files, push_apk=push_apk)
+    if push_apk:
+        push_files(files, push_apk=push_apk)
+    else:
+        _push_live_setup_scripts(
+            files,
+            header=header,
+            adb_path=adb_path,
+            error=error,
+            verbose=verbose,
+        )
 
     shell_cmd = ["sh", "/data/local/tmp/live_setup.sh"]
     if args.from_cwd:
@@ -59,9 +209,14 @@ def setup_waydroid_live(
     if args.write_marker:
         shell_cmd.append("--write-marker")
 
-    proc = execv([adb_path(), "shell", *shell_cmd])
-    if proc.returncode != 0:
-        error("waydroid live_setup.sh failed!")
+    _run_live_setup_in_container(
+        shell_cmd,
+        header=header,
+        execv=execv,
+        adb_path=adb_path,
+        error=error,
+        verbose=verbose,
+    )
 
 
 def register_waydroid_live_subparser(

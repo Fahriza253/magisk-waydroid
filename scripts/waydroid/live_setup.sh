@@ -34,21 +34,59 @@ if [ -z "$FIRST_STAGE" ]; then
   export FIRST_STAGE=1
   export ASH_STANDALONE=1
   if [ "$(id -u)" -ne 0 ]; then
-    if [ -f ./busybox ]; then
-      [ -f /system/xbin/su ] && exec /system/xbin/su 0 "$WORKDIR/busybox" sh "$0" "$@" || true
-    fi
-    echo "! Root required"
+    _bb=""
+    for _c in /data/adb/magisk/busybox "$WORKDIR/busybox" ./busybox; do
+      [ -x "$_c" ] && _bb="$_c" && break
+    done
+    for _su in /system/xbin/su /system/bin/su; do
+      if [ -x "$_su" ]; then
+        if [ -n "$_bb" ]; then
+          exec "$_su" 0 "$_bb" sh "$0" "$@"
+        fi
+        exec "$_su" 0 sh "$0" "$@"
+      fi
+    done
+    echo "! Root required (use sudo ./scripts/waydroid/setup.sh on the host for lxc-attach)"
     exit 1
   fi
-  if [ -f ./busybox ]; then
-    exec ./busybox sh "$0" "$@"
+  _bb=""
+  for _c in /data/adb/magisk/busybox "$WORKDIR/busybox" ./busybox; do
+    [ -x "$_c" ] && _bb="$_c" && break
+  done
+  if [ -n "$_bb" ]; then
+    exec "$_bb" sh "$0" "$@"
   fi
 fi
 
+sync_magiskbin_from_staging() {
+  local staging=/system/etc/init/magisk
+  local bin=/data/adb/magisk
+  mkdir -p "$bin" /data/adb/modules /data/adb/post-fs-data.d /data/adb/service.d
+  if [ -d "$staging" ]; then
+    cp -af "$staging/." "$bin/"
+    chmod 755 "$bin"/* 2>/dev/null || true
+  fi
+}
+
 if [ "$BIN_MODE" = "magiskbin" ]; then
+  sync_magiskbin_from_staging
   for f in magisk magiskpolicy busybox; do
-    [ -f "/data/adb/magisk/$f" ] || { echo "! Missing /data/adb/magisk/$f (run container install first)"; exit 1; }
+    [ -f "/data/adb/magisk/$f" ] || {
+      echo "! Missing /data/adb/magisk/$f (run: sudo ./scripts/waydroid/install install)"
+      exit 1
+    }
   done
 fi
 
-run_magisk_live_setup "$BIN_MODE" "$WRITE_MARKER"
+if ! run_magisk_live_setup "$BIN_MODE" "$WRITE_MARKER"; then
+  echo "! Live setup failed; log: ${WAYDROID_LIVE_LOG:-/data/adb/magisk/waydroid-live-setup.log}"
+  tail -n 30 "${WAYDROID_LIVE_LOG:-/data/adb/magisk/waydroid-live-setup.log}" 2>/dev/null || true
+  exit 1
+fi
+
+_ver=$($MAGISKTMP/magisk -v 2>/dev/null || /data/adb/magisk/magisk -v 2>/dev/null || true)
+if [ -z "$_ver" ]; then
+  echo "! Magisk did not respond after live setup"
+  exit 1
+fi
+echo "- Live setup complete (Magisk $_ver)"

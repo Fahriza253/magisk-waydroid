@@ -1,12 +1,12 @@
-# Waydroid operator release playbook (v1)
+# Waydroid release checklist (v1)
 
-Manual validation guide for **vanilla x86_64** Waydroid on Linux. Terminology
-matches [GLOSSARY.md](../../GLOSSARY.md) and [ADR-0001](../adr/0001-dedicated-waydroid-fork.md)
-through [ADR-0008](../adr/0008-install-layout-not-wsu-compatible.md).
+**In short:** walk through this list on a clean **x86_64** Waydroid before you treat a build as “ready.”
 
-This fork does **not** use **Boot-image install** on **Waydroid container**
-targets (ADR-0002). Use the **Host installer** for **Container install**, then
-**Live setup** (ADR-0005).
+- **Install path:** [README.md](README.md) → [container-install.md](container-install.md) → [live-setup.md](live-setup.md)
+- **Words:** [GLOSSARY.md](../../GLOSSARY.md)
+- **Decisions:** [docs/adr/](../adr/) (optional background)
+
+This fork does **not** flash boot images on Waydroid. Use **container install**, then **live setup**.
 
 ## Prerequisites (vanilla x86_64 Waydroid)
 

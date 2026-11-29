@@ -96,9 +96,19 @@ def ensure_toolchain():
 
     # Use sccache for both Rust and C/C++ by default
     if sccache := shutil.which("sccache"):
-        os.environ["RUSTC_WRAPPER"] = sccache
-        os.environ["NDK_CCACHE"] = sccache
-        os.environ["CARGO_INCREMENTAL"] = "0"
+        try:
+            subprocess.run(
+                [sccache, "--version"],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.CalledProcessError):
+            pass
+        else:
+            os.environ["RUSTC_WRAPPER"] = sccache
+            os.environ["NDK_CCACHE"] = sccache
+            os.environ["CARGO_INCREMENTAL"] = "0"
     # Prefer ccache over sccache for NDK builds when both are installed
     if ccache := shutil.which("ccache"):
         os.environ["NDK_CCACHE"] = ccache
@@ -132,14 +142,33 @@ def ensure_cargo():
             )
 
 
+def _resolve_studio_jbr(studio: str) -> Path | None:
+    jbr = Path(studio, "jbr")
+    if not jbr.exists():
+        jbr = Path(studio, "Contents", "jbr", "Contents", "Home")
+    return jbr if jbr.exists() else None
+
+
+def _discover_android_studio() -> str | None:
+    env = os.environ.get("ANDROID_STUDIO")
+    if env and _resolve_studio_jbr(env):
+        return env
+    if platform.system().lower() != "linux":
+        return None
+    for candidate in ("/opt/android-studio", "/usr/local/android-studio"):
+        if _resolve_studio_jbr(candidate):
+            return candidate
+    return None
+
+
 @run_once
 def ensure_jdk():
-    if "ANDROID_STUDIO" in os.environ:
-        studio = os.environ["ANDROID_STUDIO"]
-        jbr = Path(studio, "jbr")
-        if not jbr.exists():
-            jbr = Path(studio, "Contents", "jbr", "Contents", "Home")
-        if jbr.exists():
+    studio = _discover_android_studio()
+    if studio:
+        if "ANDROID_STUDIO" not in os.environ:
+            os.environ["ANDROID_STUDIO"] = studio
+        jbr = _resolve_studio_jbr(studio)
+        if jbr:
             os.environ["PATH"] = f'{jbr / "bin"}{os.pathsep}{os.environ["PATH"]}'
             os.environ["JAVA_HOME"] = str(jbr)
             os.environ["JDK_HOME"] = str(jbr)

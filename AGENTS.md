@@ -1,6 +1,8 @@
 # AGENTS.md
 
-Guidelines and instructions for AI models and automated agents operating in the Magisk repository.
+**Humans:** see [docs/README.md](docs/README.md) and [docs/waydroid/README.md](docs/waydroid/README.md).
+
+Guidelines for AI models and automated agents in this repository.
 
 ## 1. Core Guidelines for AI Models
 

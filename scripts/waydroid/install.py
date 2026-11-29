@@ -15,9 +15,17 @@ from paths import WaydroidPaths, marker_contents
 from payload import default_apk, extract_apk_payload
 
 ASSETS = Path(__file__).resolve().parent / "assets"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+LIVE_SETUP_CORE = REPO_ROOT / "scripts" / "live_setup_core.sh"
+WAYDROID_RUNTIME = REPO_ROOT / "scripts" / "waydroid" / "waydroid_runtime.sh"
 HOOK_SCRIPTS = (
     "waydroid-post-fs-data.sh",
     "waydroid-boot-complete.sh",
+)
+HOST_SHELL_PAYLOAD = (
+    *HOOK_SCRIPTS,
+    "live_setup_core.sh",
+    "waydroid_runtime.sh",
 )
 
 
@@ -57,6 +65,28 @@ def stop_waydroid() -> None:
             pass
 
 
+def build_install_payload(apk: Path, staging: Path) -> dict[str, Path]:
+    """APK natives plus host shell assets required for Waydroid init hooks and live setup."""
+    payload = extract_apk_payload(apk, staging)
+    for hook in HOOK_SCRIPTS:
+        dest = staging / hook
+        shutil.copy2(ASSETS / hook, dest)
+        dest.chmod(0o755)
+        payload[hook] = dest
+    static_sources = {
+        "live_setup_core.sh": LIVE_SETUP_CORE,
+        "waydroid_runtime.sh": WAYDROID_RUNTIME,
+    }
+    for name, src in static_sources.items():
+        if not src.is_file():
+            continue
+        dest = staging / name
+        shutil.copy2(src, dest)
+        dest.chmod(0o755)
+        payload[name] = dest
+    return payload
+
+
 def deploy_payload(paths: WaydroidPaths, files: dict[str, Path], dry_run: bool) -> None:
     # Waydroid reads hooks from overlay at boot and from data after bind-mount; mirror both trees.
     for name, src in sorted(files.items()):
@@ -70,7 +100,7 @@ def deploy_payload(paths: WaydroidPaths, files: dict[str, Path], dry_run: bool) 
             print(f"  data:    {data_dst}")
             continue
         overlay_dst.parent.mkdir(parents=True, exist_ok=True)
-        paths.magisk_data.mkdir(parents=True, exist_ok=True)
+        data_dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, overlay_dst)
         shutil.copy2(src, data_dst)
         if overlay_dst.suffix == ".sh" or not overlay_dst.suffix:
@@ -133,9 +163,7 @@ def cmd_install(args: argparse.Namespace) -> None:
 
     with tempfile.TemporaryDirectory(prefix="magisk-waydroid-") as tmp:
         staging = Path(tmp)
-        for hook in HOOK_SCRIPTS:
-            shutil.copy2(ASSETS / hook, staging / hook)
-        payload = extract_apk_payload(apk, staging)
+        payload = build_install_payload(apk, staging)
 
         _header("Container install (idempotent: re-run overwrites the same paths)")
         deploy_payload(wp, payload, args.dry_run)

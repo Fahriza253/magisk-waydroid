@@ -7,6 +7,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from host_env import invoking_user_home as _invoking_user_home
+
 
 MARKER_VERSION_LINE = "version=1"
 MARKER_REL = Path("adb/magisk/waydroid_target")
@@ -89,7 +91,9 @@ def _xdg_data_home(lib_root: Path) -> Path:
         cfg.read(session_cfg)
         if cfg.has_section("session") and cfg.has_option("session", "xdg_data_home"):
             return Path(cfg.get("session", "xdg_data_home"))
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    if data_home := os.environ.get("XDG_DATA_HOME"):
+        return Path(data_home)
+    return _invoking_user_home() / ".local/share"
 
 
 def marker_contents(abi: str = "x86_64") -> str:

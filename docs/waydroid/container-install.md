@@ -1,60 +1,52 @@
-# Host installer — Container install
+# Container install (host)
 
-**Container install** deploys Magisk on the **Android host** into Waydroid’s overlay
-and the container’s `/data/adb/magisk` mirror. It is separate from **Live setup**
-(`scripts/waydroid/setup.sh`).
+**In short:** run the installer on Linux as root. It copies Magisk into Waydroid’s overlay and writes a small marker file so the Magisk app knows it is on Waydroid.
 
-## Prerequisites
+This step is separate from **live setup** (`setup.sh`), which starts the Magisk daemon after Android is already running.
 
-- Vanilla **x86_64** Waydroid on Linux with `mount_overlays=true` in
-  `/var/lib/waydroid/waydroid.cfg` (recommended).
-- Magisk APK in `out/` or passed with `-a`.
-- Run as **root** on the host.
+**Overview:** [README.md](README.md)
 
-## Install (idempotent)
+## Before you start
 
-Re-running `install` overwrites the same overlay and data paths safely.
+- Vanilla **x86_64** Waydroid on Linux.
+- `mount_overlays=true` in `/var/lib/waydroid/waydroid.cfg` (strongly recommended).
+- A Magisk APK in `out/` or pass `-a /path/to.apk`.
+- Run as **root on the host** (`sudo`).
+
+## Install (safe to run again)
 
 ```bash
 sudo ./scripts/waydroid/install install
 # optional: sudo ./scripts/waydroid/install install -b -a out/app-release.apk
 ```
 
-What it does:
+What happens:
 
-1. Stops the Waydroid session if running.
-2. Copies **x86_64** natives (and **x86** `magisk32` when bundled), **Bundled Zygisk**
-   (ReZygisk) payloads when present in the APK, and shell assets into
-   `overlay/system/etc/init/magisk/`.
-3. Mirrors the same tree into `~/.local/share/waydroid/data/adb/magisk/` (or session
-   `xdg_data_home`).
-4. Writes **`/data/adb/magisk/waydroid_target`** on the host data mirror (`version=1`).
-5. Installs `magisk-waydroid.rc` init hooks (`post-fs-data`, `boot-complete`) with
-   `magiskpolicy --live` in the post-fs-data script.
+1. Stops Waydroid if it is running.
+2. Copies **x86_64** binaries (and **x86** `magisk32` when the APK includes them), ReZygisk files when present, and shell assets into the overlay.
+3. Mirrors the same tree under the host Waydroid data directory (e.g. `~/.local/share/waydroid/data/adb/magisk/`).
+4. Writes the **Waydroid target marker** (`waydroid_target` with `version=1`).
+5. Adds init scripts so Magisk starts on later Android boots (`post-fs-data` and boot complete).
 
-## `mount_overlays` disabled
+## If overlays are turned off
 
-If `mount_overlays=false`, the installer **refuses** unless you pass
-`--accept-no-overlay`. That path can mutate the system image directly and may not
-survive OTA image upgrades. Prefer enabling overlays.
+With `mount_overlays=false`, the installer **stops** unless you pass `--accept-no-overlay`. That mode can edit the system image directly and may break on image upgrades. Prefer keeping overlays enabled.
 
-## After install
+## Next step
 
 ```bash
 waydroid session start
-sudo ./scripts/waydroid/setup.sh    # Live setup inside the container
+sudo ./scripts/waydroid/setup.sh    # live setup; needs lxc-utils for root inside the container
 ```
 
-Open the Magisk app; it should report **Waydroid container** mode (marker present)
-and hide boot-image install options.
+Open the Magisk app. It should say **Waydroid container** and hide phone-style boot flashing.
 
-## Status
+## Check install
 
 ```bash
 sudo ./scripts/waydroid/install status
 ```
 
-## Operator playbook
+## Full validation checklist
 
-For v1 validation (install checklist, uninstall, image upgrade, WaydroidSU
-migration), see [release-playbook.md](release-playbook.md).
+See [release-playbook.md](release-playbook.md).

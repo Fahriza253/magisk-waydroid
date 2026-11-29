@@ -1,5 +1,15 @@
 # Building and Development
 
+## Fork quick start
+
+1. Clone with submodules: `git clone --recurse-submodules https://github.com/Fahriza253/magisk-waydroid.git`
+2. One-time NDK: `./build.py ndk`
+3. Full build: `./build.py all` → APK under `out/`
+
+Default ABIs when `config.prop` is missing: **x86** and **x86_64** (Waydroid). See [ADR-0009](adr/0009-waydroid-default-abi-list.md).
+
+To install into Waydroid after building: [waydroid/README.md](waydroid/README.md).
+
 ## Setup Environment
 
 - Supported platforms:
@@ -22,13 +32,14 @@
 - Setup JDK:
   - The recommended option is to set environment variable `ANDROID_STUDIO` to the path where your Android Studio is installed. The build script will automatically find and use the bundled JDK.
   - You can also setup JDK 25 yourself, but this guide will not cover the instructions.
-- Clone sources: `git clone --recurse-submodules https://github.com/topjohnwu/Magisk.git`
+- Clone sources: `git clone --recurse-submodules https://github.com/Fahriza253/magisk-waydroid.git` (or upstream `topjohnwu/Magisk` if you are not building this fork)
 - Run `./build.py ndk` to let the script download and install NDK for you
 
 ## Building
 
+- This fork’s default `abiList` (when `config.prop` is absent) is **`x86,x86_64`** for Waydroid; see [ADR-0009](adr/0009-waydroid-default-abi-list.md). Set `abiList` in `config.prop` to build other ABIs.
 - To build everything and create the final Magisk APK, run `./build.py all`.
-- **CI (manual debug APK):** In GitHub Actions, run the [Magisk Debug Build](https://github.com/Fahriza253/magisk-waydroid/actions/workflows/debug.yml) workflow (`workflow_dispatch`). It runs `./build.py -v all` on `macos-26` and uploads the `out/` directory (including `app-debug.apk`) as a workflow artifact.
+- **CI (manual debug APK):** In GitHub Actions, run the [Magisk Debug Build](https://github.com/Fahriza253/magisk-waydroid/actions/workflows/debug.yml) workflow (`workflow_dispatch`). It runs `./build.py -v all` on `ubuntu-24.04` and uploads the `out/` directory (including `app-debug.apk`) as a workflow artifact. All GitHub Actions build jobs use Linux only.
 - You can also build specific sub-components; call `./build.py -h` to see all available actions. \
   For each action, use `-h` to access help (e.g. `./build.py native -h`).
 - Configure the build by using `config.prop`. A sample `config.prop.sample` is provided.

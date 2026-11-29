@@ -4,6 +4,16 @@
 
 #### This is not an officially supported Google product
 
+## Magisk on Waydroid (this repository)
+
+This repo is a **fork** of [Magisk](https://github.com/topjohnwu/Magisk) for running Magisk inside **Waydroid** on Linux (mainly **x86_64**). You install from the Linux host; you do **not** flash a boot image like on a phone.
+
+**Quick start:** [docs/waydroid/README.md](docs/waydroid/README.md)  
+**All docs:** [docs/README.md](docs/README.md)  
+**Terms:** [GLOSSARY.md](GLOSSARY.md)
+
+For upstream Magisk on real devices, use the links under [Useful Links](#useful-links) below.
+
 ## Introduction
 
 Magisk is a suite of open source software for customizing Android, supporting devices higher than Android 7.0.<br>
